@@ -5,10 +5,11 @@ READ = {"list_dir", "read_file", "search_files", "read_document", "view_image",
         "inspect_binary", "code_intelligence", "git_status", "read_project_context"}
 FILES = {"list_dir", "read_file", "search_files", "write_file", "edit_file", "make_dir", "move_file", "delete_file", "restore_backup"}
 CONTROL = {"ask_user", "update_plan", "checkpoint_task", "load_procedure", "delegate_tasks"}
-NETWORK = {"web_search", "read_url", "download_file", "browser_open", "browser_state", "browser_action"}
+NETWORK = {"web_search", "read_url", "download_file", "browser_open", "browser_state", "browser_action", "browser_tabs"}
+INTEGRATIONS = {"service_open", "service_catalog", "service_connect", "youtube_video"}
 ACQUIRE = {"tool_setup", "plugin_catalog", "plugin_marketplace", "plugin_tools", "plugin_call", "plugin_extension"}
 DESKTOP = {"computer_windows", "computer_inspect", "computer_action", "computer_pointer",
-           "computer_wait", "computer_sandbox_type", "windows_sandbox", "keyboard_layout"}
+           "computer_wait", "computer_read", "computer_sandbox_type", "windows_sandbox", "keyboard_layout"}
 CODE = FILES | READ | {"exec_cmd", "clone_repository", "git_worktree", "sandbox_changes",
                 "delegate_tasks", "delegate_coding", "proposal_changes"} | ACQUIRE
 RESOURCE = re.compile(r"(?i)(?:[a-z]:[\\/]|https?://|\b[\w.-]+\.(?:py|js|ts|txt|md|json|exe|pdf|docx|ino|cpp|html)\b)")
@@ -51,6 +52,8 @@ def select_tools(request, available, required=False, previous=(), *, operational
         chosen |= NETWORK
     if re.search(r"\b(pc|desktop|mouse|keyboard|tastier\w*|windows|schermo|screen|finestr\w*|window|impostazion\w*)\b", text):
         chosen |= DESKTOP | FILES
+    if re.search(r"\b(youtube|canva|gmail|calendar|calendario|drive|docs|sheets|notion|figma|presentazion\w*|presentation\w*|slide\w*|video|trascrivi\w*|transcri\w*)\b",text):
+        chosen |= NETWORK | DESKTOP | ACQUIRE | FILES | INTEGRATIONS
     if re.search(r"\b(immagin\w*|image\w*|picture|foto|logo|disegn\w*)\b", text):
         chosen |= {"generate_image", "view_image", "list_dir"}
     if re.search(r"\b(plugin\w*|packages?|pacchett\w*|pypi|pip)\b|\b(?:install\w*|scarica\w*|download|cerca|find)\b.{0,45}\b(?:strument\w*|tools?)\b", text):

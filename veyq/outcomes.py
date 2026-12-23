@@ -6,7 +6,7 @@ import logging
 from .tools import WRITE
 
 MUTATIONS = WRITE | {"exec_cmd", "clone_repository", "restore_backup", "git_worktree", "sandbox_changes",
-                     "proposal_changes", "computer_action", "computer_pointer", "computer_sandbox_type", "windows_sandbox", "github"}
+                     "proposal_changes", "computer_action", "computer_pointer", "computer_sandbox_type", "windows_sandbox", "github", "service_open"}
 
 log = logging.getLogger("veyq.engine")
 

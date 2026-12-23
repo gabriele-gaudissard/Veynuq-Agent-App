@@ -75,7 +75,7 @@ class Verification:
                     return not any(row['name'] == Path(p['target']).name for row in value)
                 return False
             self.pending = [p for p in self.pending if not confirmed(p)]
-        elif name in {'computer_inspect', 'computer_wait'}:
+        elif name in {'computer_inspect', 'computer_wait', 'computer_read'}:
             self.pending = [p for p in self.pending if not (p['kind'] == 'window' and p['target'] == args['window_id'])]
         elif name == 'github' and args.get('method') == 'GET':
             target = (args.get('repository') or self.runner.settings.get('github_repo', '')) + '/' + args['endpoint'].split('?')[0]
@@ -108,6 +108,8 @@ class Verification:
             window = value.get('window_id') if isinstance(value, dict) else None
             if snapshot: window = snapshot['window_id']
             self.add('window' if window is not None else 'desktop', window)
+        elif name == 'service_open' and args.get('mode') == 'desktop':
+            self.add('desktop', None)
         elif name == 'computer_windows':
             self.pending = [p for p in self.pending if p['kind'] != 'desktop']
         elif name == 'github' and args.get('method') != 'GET':

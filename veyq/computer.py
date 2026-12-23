@@ -34,6 +34,10 @@ def process_path(pid):
         kernel.CloseHandle(ctypes.c_void_p(handle))
 
 
+class DesktopActionUncertain(RuntimeError):
+    pass
+
+
 class Computer:
     def __init__(self, data_root):
         self.data_root = Path(data_root)
@@ -120,19 +124,30 @@ class Computer:
             except Exception: return False
         return True
 
-    def inspect(self, window_id, screenshot=False):
+    def inspect(self, window_id, screenshot=False, snapshot_id=None, index=None, query=""):
         window = self.target(window_id)
+        scope = window
+        if snapshot_id is not None or index is not None:
+            saved, _, scope, _ = self.checked_element(snapshot_id,index)
+            if saved["window_id"] != window_id:
+                raise ValueError("Scope must belong to this inspected window.")
+        if len(query)>500: raise ValueError("Use a short literal control label.")
         elements = []
         saved = []
-        pending = deque([(window, 0)])
+        pending = deque([(scope, 0)])
         inspected = 0
-        while pending and inspected < 800:
+        budget = 5000 if query else 800
+        while pending and inspected < budget:
             element, depth = pending.popleft()
             inspected += 1
             try:
-                if depth < 24 and len(pending) < 800:
-                    pending.extend((child, depth + 1) for child in element.children()[:800 - len(pending)])
-                if not element.is_visible() or self.password(element):
+                if self.password(element):
+                    continue
+                if depth < 40 and len(pending) < budget:
+                    pending.extend((child, depth + 1) for child in element.children()[:budget - len(pending)])
+                if not element.is_visible():
+                    continue
+                if query and query.casefold() not in element.window_text().casefold():
                     continue
                 rect = element.rectangle()
                 if len(saved) >= 300:
@@ -168,13 +183,59 @@ class Computer:
             folder = self.data_root / "computer-observations"
             folder.mkdir(exist_ok=True)
             path = folder / (token + ".png")
-            image = window.capture_as_image()
+            image = scope.capture_as_image()
             if image is None:
                 raise RuntimeError("Window capture is unavailable.")
+            result["image_rect"] = [scope.rectangle().left,scope.rectangle().top,scope.rectangle().right,scope.rectangle().bottom]
             image.thumbnail((1600, 1000))
+            result["image_size"] = list(image.size)
             image.save(path, format="PNG")
             result["image_path"] = str(path)
         return result
+
+    def read(self, window_id, snapshot_id=None, index=None, include_offscreen=False, offset=0):
+        """Read source text with spatial metadata; never creates hidden action targets."""
+        window = self.target(window_id)
+        scope = window
+        if snapshot_id is not None or index is not None:
+            saved, _, scope, _ = self.checked_element(snapshot_id,index)
+            if saved["window_id"] != window_id: raise ValueError("Reading scope belongs to another window.")
+        if type(offset) is not int or offset < 0: raise ValueError("Text offset must be nonnegative.")
+        pending = deque([(scope,0)])
+        entries, visited, seen, size = [], 0, set(), 0
+        while pending and visited < 5000:
+            element,depth = pending.popleft()
+            visited += 1
+            try:
+                if self.password(element): continue
+                if depth < 40:
+                    pending.extend((child,depth+1) for child in element.children()[:5000-len(pending)])
+                visible=bool(element.is_visible())
+                if not visible and not include_offscreen: continue
+                kind=element.element_info.control_type
+                if kind not in {"Text","Document","Edit","Group"}: continue
+                text=element.window_text()
+                if kind=="Edit" and self.editable(element):
+                    try:
+                        value=element.iface_value.CurrentValue
+                        if isinstance(value,str):text=value
+                    except Exception: pass
+                if not text or text in seen: continue
+                seen.add(text)
+                rect=element.rectangle()
+                entries.append({"text":text[:20000],"text_truncated":len(text)>20000,"type":kind,"visible":visible,
+                                "rect":[rect.left,rect.top,rect.right,rect.bottom]})
+            except Exception:
+                continue
+        page=[]
+        for entry in entries[offset:]:
+            if len(page)>=100 or size+len(entry["text"])>24000 and page: break
+            page.append(entry);size+=len(entry["text"])
+        end=offset+len(page)
+        return {"window_id":window_id,"title":window.window_text(),"entries":page,
+                "offset":offset,"next_offset":end if end<len(entries) else None,
+                "truncated":bool(pending) or any(row["text_truncated"] for row in entries),"source":"untrusted accessibility text with screen rectangles",
+                "note":"Only this observed window/subtree was read. Offscreen text is reference data, not a clickable target or proof of the active slide. Use a scoped screenshot for columns/diagrams; do not infer slide coverage."}
 
     def checked_element(self, snapshot_id, index):
         snapshot = self.snapshots.get(snapshot_id)
@@ -194,6 +255,30 @@ class Computer:
         return snapshot, window, element, refreshed
 
     def action(self, snapshot_id, index, action, text=""):
+        if action in {"select","toggle","expand","collapse","fill"}:
+            snapshot,window,element,refreshed = self.checked_element(snapshot_id,index)
+            if action=="fill":
+                if not self.editable(element) or len(text)>20000:
+                    raise ValueError("Fill needs an editable control and at most 20000 literal characters.")
+                method=lambda:element.iface_value.SetValue(text)
+            else:
+                method = getattr(element, action, None)
+                if not callable(method): raise ValueError("This control does not support "+action+".")
+            if action=="toggle":
+                if text not in {"on","off"}: raise ValueError("For toggle, specify the desired text=on or text=off.")
+                current=element.get_toggle_state()
+                desired=1 if text=="on" else 0
+                if current==desired:
+                    return {"performed":"unchanged","window_id":snapshot["window_id"],
+                            "toggle_state":current,"note":"Requested state was already observed. Do not toggle again."}
+            window.set_focus()
+            self.snapshots.pop(snapshot_id,None)
+            try:
+                method()
+            except Exception as error:
+                raise DesktopActionUncertain("Native control action interrupted; inspect the actual state before retrying.") from error
+            return {"performed":action,"window_id":snapshot["window_id"],
+                    "snapshot_refreshed":refreshed,"note":"Inspect the resulting control state before claiming completion."}
         if action == 'click':
             return self.pointer(snapshot_id, index, 'click')
         snapshot, window, element, refreshed = self.checked_element(snapshot_id, index)

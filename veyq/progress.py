@@ -5,7 +5,7 @@ import json
 OBSERVATIONS = {"read_file", "list_dir", "search_files", "read_document", "view_image",
                 "inspect_binary", "code_intelligence", "git_status", "read_project_context",
                 "browser_state", "plugin_catalog", "plugin_tools", "tool_setup",
-                "update_plan", "checkpoint_task"}
+                "update_plan", "checkpoint_task", "computer_read", "youtube_video", "service_catalog"}
 
 
 class ProgressGuard:

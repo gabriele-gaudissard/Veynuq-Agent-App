@@ -31,6 +31,7 @@ jobs:
           git restore --source=60d9d32826485c14d21f3ce53196591938372364 --worktree -- tests package.json package-lock.json ui-translations.json
           git apply .github/tests/windows-control-timeout.patch
           git apply --unidiff-zero .github/tests/agent-completion.patch
+          git apply --ignore-space-change --unidiff-zero .github/tests/catalog-count.patch
           git apply --ignore-space-change --unidiff-zero .github/tests/parallel-ui.patch
       - run: python -m pip install -r requirements.txt
       - run: python -m unittest discover -s tests -v
@@ -117,5 +118,5 @@ jobs:
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" release/veyq-update.zip release/veyq-update.json release/Veynuq-Setup.exe release/Veynuq-Setup.exe.sha256 --clobber
           else
-            gh release create "$tag" release/veyq-update.zip release/veyq-update.json release/Veynuq-Setup.exe release/Veynuq-Setup.exe.sha256 --target "$BUILD_SHA" --title "Veynuq 4.6.7 · ${BUILD_SHA:0:7}" --notes "This release adds precise edit conflict diagnostics and verified line-scoped edits, reuses unchanged authorized reads, bounds failed edit/write recovery and repeated checkpoints, and safely handles existing write destinations with backups, available new-version names and explicit replacement confirmation. Download Veynuq-Setup.exe for automatic installation and complete configuration. The ZIP remains available for manual installation. Existing managed installations update automatically." --latest
+            gh release create "$tag" release/veyq-update.zip release/veyq-update.json release/Veynuq-Setup.exe release/Veynuq-Setup.exe.sha256 --target "$BUILD_SHA" --title "Veynuq 4.6.8 · ${BUILD_SHA:0:7}" --notes "This release improves scoped Windows accessibility and canvas reading, native field and control actions, isolated per-chat browser profiles and observed tabs, public YouTube captions with timestamps, and service entry points with optional official Canva MCP configuration. Accounts remain explicitly authorized. Download Veynuq-Setup.exe for automatic installation and complete configuration. The ZIP remains available for manual installation. Existing managed installations update automatically." --latest
           fi

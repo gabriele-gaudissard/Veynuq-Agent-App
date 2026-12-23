@@ -32,7 +32,7 @@ def host_action(runner, name):
     from .tools import WRITE
     protected = WRITE | {"exec_cmd", "clone_repository", "restore_backup", "git_worktree",
                          "sandbox_changes", "proposal_changes", "keyboard_layout",
-                         "windows_sandbox", "tool_setup", "plugin_marketplace", "plugin_call", "plugin_extension"}
+                         "windows_sandbox", "tool_setup", "plugin_marketplace", "plugin_call", "plugin_extension", "service_open", "service_connect"}
     if name not in protected and not name.startswith("computer_"):
         yield
         return

@@ -1,0 +1,5 @@
+--- a/tests/test_optional_tools.py
++++ b/tests/test_optional_tools.py
+@@ -166 +166 @@
+-        self.assertEqual(catalog['total'],49);self.assertEqual(len(names),len(set(names)));self.assertEqual(set(names),{t['function']['name'] for t in TOOLS})
++        self.assertEqual(catalog['total'],len(TOOLS));self.assertEqual(len(names),len(set(names)));self.assertEqual(set(names),{t['function']['name'] for t in TOOLS})

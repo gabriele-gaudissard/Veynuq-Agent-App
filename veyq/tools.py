@@ -36,8 +36,14 @@ def schema(name, description, properties, required=()):
 S = {"type": "string"}
 I = {"type": "integer"}
 B = {"type": "boolean"}
-READ_ONLY = {'list_dir','read_file','search_files','read_document','inspect_binary','git_status','update_plan','load_procedure','checkpoint_task','plugin_catalog'}
+READ_ONLY = {'service_catalog','list_dir','read_file','search_files','read_document','inspect_binary','git_status','update_plan','load_procedure','checkpoint_task','plugin_catalog'}
 TOOLS = [
+    schema("service_catalog","List built-in service entry points and account requirements. Includes YouTube, Canva, Gmail, Calendar, Drive, Docs, Sheets, GitHub, Notion and Figma. No account is accessed.",{},[]),
+    schema("service_open","Open a known service. mode=browser uses Veynuq's visible isolated browser; mode=desktop opens the user's default browser and must then be inspected with computer_windows/inspect/read. Query is supported for YouTube and Canva project search. Sign in personally only if the task needs an account; never request passwords in chat.",{"service":S,"query":S,"mode":{"type":"string","enum":["browser","desktop"]}},["service"]),
+    schema("service_connect","Prepare the official Canva MCP configuration using the existing plugin system. No account is connected automatically. Then use Tools → Plugins → Connect account when needed and plugin_tools to discover real capabilities. Provider eligibility may apply.",{"service":{"type":"string","enum":["canva"]}},["service"]),
+    schema("youtube_video","Read public YouTube metadata or caption segments with timestamps and pagination. No account, cookie import, audio download or video execution. Use next_offset until all requested segments are read; summarize actual captions, not the title. Unavailable/restricted captions are reported honestly.",{"url":S,"action":{"type":"string","enum":["metadata","transcript"]},"offset":I,"limit":I,"language":S},["url"]),
+    schema("computer_read","Read accessibility text and spatial rectangles from a real Windows window or inspected subtree. Include offscreen reference text only when needed (such as Canva's accessibility layer); it never becomes a click target. Read each slide and verify navigation before claiming full presentation coverage. Use scoped computer_inspect screenshot=true for layout/diagrams.",{"window_id":I,"snapshot_id":S,"index":I,"include_offscreen":B,"offset":I},["window_id"]),
+    schema("browser_tabs","List real browser tabs and their IDs, open a new public URL, switch to an observed tab_id, go back/forward or reload. All tabs use the same isolated per-chat profile. Switching invalidates the old element snapshot.",{"action":{"type":"string","enum":["list","new","switch","back","forward","reload"]},"tab_id":S,"url":S},["action"]),
     schema('tool_setup','Inspect an exact public PyPI package, install it and dependencies into a separate verified Python environment, or list prepared tools. Discover the appropriate official package with web_search/read_url first. Installation pins versions/hashes and returns Python/CLI paths for exec_cmd. Requires host command execution and normal installation approval. No account needed for public PyPI.',{'action':{'type':'string','enum':['inspect','install','list']},'package':S,'version':S},['action']),
     schema('plugin_marketplace','Search a public GitHub plugin marketplace, review one immutable plugin source, then install its returned review_id. Default: anthropics/claude-plugins-official. Installed plugins are enabled and available through plugin_catalog/tools/call. Normal network/installation permissions apply; never bypass a disabled plugin.',{'action':{'type':'string','enum':['search','review','install']},'repository':S,'query':S,'revision':S,'name':S,'review_id':S},['action']),
     schema('inspect_binary','Static executable metadata, PE architecture/sections/CLR marker, ELF headers, SHA-256 or bounded ASCII/UTF-16 strings. Never launches the executable. For deeper analysis discover a suitable official disassembler/decompiler; this does not reconstruct original source.',{'path':S,'mode':{'type':'string','enum':['metadata','strings']}},['path']),
@@ -72,8 +78,8 @@ TOOLS = [
     schema("clone_repository", "Clone a public GitHub owner/repository into a new project subfolder. Then inspect its README, configure dependencies and run relevant checks using exec_cmd.", {"repository": S, "destination": S, "branch": S}, ["repository", "destination"]),
     schema("read_project_context", "Read other chats belonging to this project, excluding unrelated projects. Paginate with offset; use a returned chat_id and start_char to read a full conversation in bounded chunks.", {"offset": I, "chat_id": S, "start_char": I}, []),
     schema("computer_windows", "List open Windows applications for real desktop interaction. Sensitive system/password-manager windows and Veynuq's own controls are protected.", {}, []),
-    schema("computer_inspect", "Inspect one returned window_id and its accessible elements. Optionally capture a screenshot for a vision-capable model. Do not invent window IDs or element indexes.", {"window_id": I, "screenshot": B}, ["window_id"]),
-    schema("computer_action", "Click an inspected element, type literal text, or send a shortcut such as CTRL+S. Uses a snapshot_id and element index from computer_inspect; re-inspect after EVERY action. Runs with current Windows user privileges.", {"snapshot_id": S, "index": I, "action": {"type": "string", "enum": ["click", "type", "key"]}, "text": S}, ["snapshot_id", "index", "action"]),
+    schema("computer_inspect", "Inspect one returned window_id and its accessible elements. Optional snapshot_id/index scope the traversal and screenshot to an observed pane; query filters literal control labels to avoid crowded trees. Optionally capture a screenshot for a vision-capable model. Do not invent window IDs or element indexes.", {"window_id": I, "screenshot": B, "snapshot_id": S, "index": I, "query": S}, ["window_id"]),
+    schema("computer_action", "Click an inspected element, type literal text, send a shortcut such as CTRL+S, or use native select/toggle/expand/collapse on a supported control. Toggle requires text=on or text=off and preserves a state already set. fill replaces an editable value through native UI Automation, including clearing it with empty text; unlike type it does not append. Uses a snapshot_id and element index from computer_inspect; re-inspect after EVERY action. Runs with current Windows user privileges.", {"snapshot_id": S, "index": I, "action": {"type": "string", "enum": ["click", "type", "key", "fill", "select", "toggle", "expand", "collapse"]}, "text": S}, ["snapshot_id", "index", "action"]),
     schema("computer_pointer", "Mouse click/double-click/right-click, move, scroll or drag in an inspected window. Select a safe element index. Coordinates are window-relative; omit x/y to use the element center. Drag requires end_x/end_y; scroll delta is wheel notches (-10 to 10). Re-inspect after the action.", {"snapshot_id": S, "index": I, "action": {"type": "string", "enum": ["click", "double_click", "right_click", "move", "scroll", "drag"]}, "x": I, "y": I, "end_x": I, "end_y": I, "delta": I}, ["snapshot_id", "index", "action"]),
     schema('computer_wait','Wait up to 30 seconds for literal text/value in an already observed window, then return a fresh observation. Does not click, type or guess new windows.',{'window_id':I,'text':S,'timeout':I},['window_id','text']),
     schema('windows_sandbox','Open a disposable Windows desktop using the already enabled Windows Sandbox feature. Networking, clipboard, microphone, camera and printers are disabled. Only a filtered read-only project copy is mapped. Never falls back to host execution.',{},[]),
@@ -146,7 +152,7 @@ class ToolRunner:
         self.computer = Computer(store.root)
         self.computer.sandbox_only = settings.get('desktop_scope') == 'sandbox'
         from .browser import Browser
-        self.browser = Browser(store.root, cancel)
+        self.browser = Browser(store.root, cancel, hashlib.sha256(str(session.get("id") or run_id).encode()).hexdigest()[:32])
         from .sandbox import Sandbox
         self.sandbox = Sandbox(self)
         self.child_clients = []
@@ -193,18 +199,27 @@ class ToolRunner:
             raise PermissionError('Plugin connections disattivate while online access is off; external code is not an offline sandbox.')
         if name == "ask_user":
             return False, "Essential user information"
-        if name in {"web_search", "read_url", "github", "clone_repository", "download_file", "browser_open", "browser_state", "browser_action"} and not self.settings["network"]:
+        if name in {"web_search", "read_url", "github", "clone_repository", "download_file", "browser_open", "browser_state", "browser_action", "browser_tabs", "service_open", "service_connect", "youtube_video"} and not self.settings["network"]:
             raise PermissionError("Accesso online disattivato nelle impostazioni.")
         # A shell has unrestricted host privileges; with offline tools enabled it
         # could still reach the network. Refuse it unless network is enabled.
-        if name in {"exec_cmd", "computer_windows", "computer_inspect", "computer_action", "computer_pointer", "computer_wait", 'computer_sandbox_type'} and not self.settings["network"] and not (name == 'exec_cmd' and self.settings.get('execution_environment') == 'sandbox' or name.startswith('computer_') and self.settings.get('desktop_scope') == 'sandbox'):
+        if name in {"exec_cmd", "computer_windows", "computer_inspect", "computer_action", "computer_pointer", "computer_wait", "computer_read", 'computer_sandbox_type'} and not self.settings["network"] and not (name == 'exec_cmd' and self.settings.get('execution_environment') == 'sandbox' or name.startswith('computer_') and self.settings.get('desktop_scope') == 'sandbox'):
             raise PermissionError("Terminale disabilitato mentre la rete e' spenta: i comandi non sono isolati dal sistema.")
+        if name=="service_open":
+            if args.get("mode")=="desktop":
+                if self.settings.get("desktop_scope")=="sandbox" or "computer_windows" in self.settings.get("disabled_tools",[]):
+                    raise PermissionError("Host browser opening is unavailable in this desktop scope.")
+            elif "browser_open" in self.settings.get("disabled_tools",[]):
+                raise PermissionError("Browser access is disabled; service shortcuts cannot bypass it.")
+        if name=="service_connect" and "plugin_tools" in self.settings.get("disabled_tools",[]):
+            raise PermissionError("Plugin connections are disabled.")
         outside = any(not p.is_relative_to(self.workspace) for p in paths)
         app_write = name in WRITE and any(p.is_relative_to(self.app_root) or ".git" in p.parts for p in paths)
         if mode == "full":
             return False, "Accesso completo"
         if mode == "always":
             return True, "Modalita': chiedi sempre"
+        if name=="service_connect": return True, "Prepare external service connection; account authorization remains separate."
         if name in {'tool_setup','plugin_marketplace'}:
             return args.get('action')=='install', 'Install reviewed external tools/code and dependencies'
         if name in {'plugin_tools','plugin_call','plugin_extension'}:
@@ -223,7 +238,7 @@ class ToolRunner:
             return True, "Accesso fuori dal progetto"
         if app_write:
             return True, "Modifica dell'app o dei metadati Git"
-        if name in {"exec_cmd", "delete_file", "save_memory", "clone_repository", "computer_windows", "computer_inspect", "computer_action", "computer_pointer", "computer_wait", 'computer_sandbox_type', "windows_sandbox", "generate_image", "read_project_context", "restore_backup", "download_file", "browser_open", "browser_state", "browser_action"}:
+        if name in {"exec_cmd", "delete_file", "save_memory", "clone_repository", "computer_windows", "computer_inspect", "computer_action", "computer_pointer", "computer_wait", 'computer_sandbox_type', "windows_sandbox", "generate_image", "read_project_context", "restore_backup", "download_file", "browser_open", "browser_state", "browser_action", "browser_tabs", "service_open", "computer_read", "youtube_video"}:
             return True, "Operazione che richiede conferma"
         if name == "github" and args["method"] != "GET":
             return True, "Pubblicazione/modifica su GitHub"
@@ -381,6 +396,9 @@ class ToolRunner:
             result = {"ok": False, "error": str(e)[:2000]}
             if isinstance(e, (EditError, FileConflict)):
                 result.update(e.details)
+            from .computer import DesktopActionUncertain
+            if isinstance(e,DesktopActionUncertain):
+                result["outcome_unknown"]=True
             self.emit("tool_result", {"tool": name, "result": result})
             return result
 
@@ -509,10 +527,13 @@ class ToolRunner:
         if not self.vision_available(): raise PermissionError('A vision-capable model is required for isolated desktop canvas typing.')
         return self.computer.sandbox_type(snapshot_id,index,text)
 
-    def tool_computer_inspect(self, window_id, screenshot=False):
+    def tool_computer_read(self, window_id, **arguments):
+        return self.computer.read(window_id, **arguments)
+
+    def tool_computer_inspect(self, window_id, screenshot=False, **scope):
         if screenshot:
             screenshot = self.vision_available()
-        result = self.computer.inspect(window_id, screenshot)
+        result = self.computer.inspect(window_id, screenshot, **scope)
         if not screenshot:
             result["vision_note"] = "Accessible elements are available. Screenshots require a model with vision capability."
         return result
@@ -574,6 +595,33 @@ class ToolRunner:
         finally:
             self._discard_draft(Draft(temp, expected, True))
         return {'restored': str(target), 'previous_content_backup': current}
+
+    def tool_service_catalog(self):
+        from .services import catalog
+        return catalog()
+
+    def tool_service_open(self, service, query="", mode="browser"):
+        from .services import service_url
+        url=service_url(service,query)
+        if mode=="browser":
+            return self.browser.call("open",url=url,visible=True)
+        if mode!="desktop": raise ValueError("Service mode must be browser or desktop.")
+        import webbrowser
+        if not webbrowser.open(url,new=2): raise RuntimeError("The default browser could not be opened.")
+        return {"requested_url":url,"opened":True,"verified":False,
+                "note":"Inspect the actual browser with computer_windows/inspect. Opening a URL does not verify that a task or sign-in completed."}
+
+    def tool_service_connect(self, service):
+        if service!="canva": raise ValueError("Only the official Canva preset is currently available.")
+        from .services import install_canva
+        return install_canva(self)
+
+    def tool_youtube_video(self, **args):
+        from .youtube import fetch
+        return fetch(self,**args)
+
+    def tool_browser_tabs(self, action, tab_id="", url=""):
+        return self.browser.call("tabs",action=action,tab_id=tab_id,url=url)
 
     def tool_browser_open(self, url, visible=False):
         return self.browser.call('open', url=url, visible=visible)

@@ -25,6 +25,22 @@ HTTPS downloads use the Windows certificate trust store through truststore, incl
 
 Python installation now displays the official installer's real progress bar in unattended `/passive` mode. The Python download also keeps progress visible. An existing up-to-date installation is still skipped. To retry an interrupted 4.6.0 setup, download the current `Veynuq-Setup.exe` and run it again: existing chats/settings and completed verified downloads are preserved. Setup diagnostics are retained in `setup-install.log` in the application folder.
 
+## Desktop, video and services in 4.6.8
+
+These improvements were informed by reviewing the user's modified local OpenUltron implementation, especially its desktop, Pilot, YouTube, presentation and Google workflows. They are implemented within Veynuq's existing tool and permission system.
+
+**Desktop:** scope an inspection and screenshot to an already observed pane, or filter literal control labels to reach crowded interfaces. Read accessibility text with screen rectangles and pagination; offscreen reference text stays separate from clickable controls. Native select, expand, collapse, desired-state toggle and literal field replacement supplement mouse/keyboard input. An interrupted native action reports an uncertain outcome instead of inviting a blind replay.
+
+**Presentations and Canva:** identify the actual design and verify each page before reading. Accessibility text supports Canva's canvas layer; a vision-capable model can inspect scoped screenshots for spatial relationships and diagrams. Reading one window, thumbnails or a title does not prove that every slide was read. The reusable presentation procedure explicitly preserves source/page notes and reports missing pages.
+
+**YouTube:** read public metadata and caption segments with timestamps, language selection and pagination. All caption pages are required for full transcript coverage. The tool uses checked public HTTPS, imports no cookies and needs no account for available public captions. Captions describe speech; they do not prove all visual content. Restrictions or missing captions are reported. Authorized audio transcription can still use the existing optional-tool workflow; this release does not automatically download video or audio.
+
+**Services:** built-in entry points cover YouTube, Canva, Gmail, Calendar, Drive, Docs, Sheets, GitHub, Notion and Figma. Search shortcuts are available for YouTube and Canva projects. Use the visible isolated browser or the user's default browser followed by desktop inspection. These are browser/desktop entry points, not ten new direct API adapters. Existing GitHub and generic MCP tools remain available.
+
+**Canva MCP:** service_connect prepares the official remote configuration in Tools → Plugins, without connecting an account. Use **Connect account** when the requested task needs it, then discover the server's actual tools. Account eligibility and provider permissions apply; configuration installation alone does not establish a working authenticated connection. Existing disabled integrations are not silently re-enabled. [Canva's connection guide](https://www.canva.com/en_gb/help/mcp-agent-setup/) describes the service.
+
+Browser profiles are separate and persistent per chat, so simultaneous activities no longer compete for the same profile lock. Tabs have observed IDs and switching invalidates prior control snapshots. A personal sign-in request can reopen a headless browser visibly in the same profile. Existing sessions from another chat are not copied; desktop mode can operate the browser in which the user is already signed in.
+
 ## File conflicts and bounded recovery in 4.6.7
 
 Text edits distinguish **TEXT_NOT_FOUND** from **AMBIGUOUS_MATCH**, with match counts, candidate line ranges and the current file hash. An ambiguous replacement requires unique surrounding text or an explicit line interval tied to that hash. Veynuq never replaces the first of several matches automatically. The original three-argument edit interface remains supported.
